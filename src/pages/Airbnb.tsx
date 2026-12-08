@@ -5,6 +5,15 @@ import { functionError, supabase } from '../lib/supabase';
 import { AIRBNB_LISTING, type Booking } from '../lib/types';
 
 interface AirbnbEvent { start: string; end: string; reserved: boolean; code: string | null; url: string | null }
+interface SyncReport { created: string[]; moved: string[]; linked: string[]; removed: string[]; issues: string[] }
+
+const REPORT: { key: keyof SyncReport; label: string; className?: string }[] = [
+  { key: 'created', label: 'Ajoutée(s) au planning' },
+  { key: 'moved', label: 'Dates mises à jour' },
+  { key: 'linked', label: 'Reliée(s) à une location déjà saisie' },
+  { key: 'removed', label: 'Annulée(s) sur Airbnb, retirée(s) du planning' },
+  { key: 'issues', label: 'Non importée(s)', className: 'warn' },
+];
 
 type Status = 'conflict' | 'open' | 'missing' | 'dates' | 'elsewhere' | 'blocked' | 'ok';
 interface Row { status: Status; start: string; airbnb?: AirbnbEvent; planning: Booking[]; detail: string }
@@ -26,17 +35,26 @@ export default function Airbnb() {
   const { bookings, partyById } = useData();
   const [events, setEvents] = useState<AirbnbEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<SyncReport | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   async function load() {
     setError(null);
+    // Lit le calendrier et importe au passage les nouvelles réservations dans le planning
     const { data, error } = await supabase.functions.invoke('airbnb-calendar');
     if (error) setError(await functionError(error));
-    else setEvents(data.events);
+    else {
+      setEvents(data.events);
+      setReport(data.report ?? null);
+      setSyncError(data.syncError ?? null);
+    }
   }
   useEffect(() => { load(); }, []);
 
-  const labelOf = (b: Booking) => (b.kind === 'location' ? `Location${b.guest ? ` – ${b.guest}` : ''}` : `Séjour ${partyById(b.party_id)?.name ?? ''}`);
+  const labelOf = (b: Booking) => (b.kind === 'location'
+    ? `Location${b.guest ? ` – ${b.guest}` : ''}${b.airbnb_code ? ` · ${b.airbnb_code}` : ''}`
+    : `Séjour ${partyById(b.party_id)?.name ?? ''}`);
 
   const rows = useMemo(() => {
     if (!events) return [];
@@ -60,11 +78,19 @@ export default function Airbnb() {
         ...(stay ? { status: 'conflict', detail: "Séjour d'actionnaire pendant une réservation Airbnb" }
           : same ? { status: 'ok', detail: '' }
           : over.length ? { status: 'dates', detail: 'Les dates ne correspondent pas : à corriger d’un côté ou de l’autre' }
-          : { status: 'missing', detail: 'Réservation Airbnb à saisir dans le planning' }),
+          : { status: 'missing', detail: 'Pas encore dans le planning : elle y sera ajoutée au prochain import' }),
       });
     }
 
+    const codes = new Set(evs.map((e) => e.code).filter(Boolean));
     for (const b of bks.filter((b) => !seen.has(b.id))) {
+      if (b.airbnb_code && !codes.has(b.airbnb_code)) {
+        rows.push({
+          start: b.start_date, planning: [b], status: 'open',
+          detail: `Réservation Airbnb ${b.airbnb_code} absente du calendrier : annulée ? Si oui, la retirer du planning`,
+        });
+        continue;
+      }
       let open = 0;
       for (let d = b.start_date > from ? b.start_date : from; d < b.end_date; d = addDays(d, 1)) if (!closed.has(d)) open++;
       rows.push({
@@ -97,8 +123,19 @@ export default function Airbnb() {
 
       <div className="card table-wrap">
         <h2>Écarts entre Airbnb et le planning</h2>
-        <p className="muted small">Réservations à venir du calendrier Airbnb, comparées aux séjours et locations du planning.</p>
+        <p className="muted small">
+          Réservations à venir du calendrier Airbnb, comparées aux séjours et locations du planning.
+          Les nouvelles réservations sont ajoutées automatiquement au planning toutes les heures (et à l'ouverture de cette page).
+        </p>
         {error && <p className="danger-text">Calendrier Airbnb illisible : {error}</p>}
+        {syncError && <p className="danger-text">{syncError}</p>}
+        {report && REPORT.some((r) => report[r.key].length > 0) && (
+          <div className="small">
+            {REPORT.filter((r) => report[r.key].length).map((r) => (
+              <p key={r.key} className={r.className}><strong>{r.label} :</strong> {report[r.key].join(' ; ')}</p>
+            ))}
+          </div>
+        )}
         {!events && !error && <p className="muted">Chargement du calendrier Airbnb…</p>}
         {events && (
           <>

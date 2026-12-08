@@ -35,6 +35,8 @@ export interface Booking {
   platform: string | null;
   status: RentalStatus | null;
   comment: string | null;
+  airbnb_code: string | null;  // réservation Airbnb reliée (HM…)
+  airbnb_auto: boolean;        // créée par l'import automatique
 }
 
 export interface RentalLine {
