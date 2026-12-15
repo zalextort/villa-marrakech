@@ -23,10 +23,10 @@ export default function Planning() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const canBookStay = isAdmin || myParty?.kind === 'actionnaire';
   const holidays = useHolidays();
-  const [airbnb, setAirbnb] = useState<AirbnbPeriod[]>([]);
+  const [airbnb, setAirbnb] = useState<AirbnbPeriod[] | null>(null); // null : calendrier pas (encore) chargé
 
-  // Calendrier Airbnb (l'appel importe aussi les nouvelles réservations) : les nuits fermées
-  // sur Airbnb sans occupation dans le planning sont signalées en hachuré
+  // Calendrier Airbnb (l'appel importe aussi les nouvelles réservations) : affiché sur une ligne
+  // à part, sous les occupations du planning, pour vérifier que chaque séjour est bien bloqué
   useEffect(() => {
     supabase.functions.invoke('airbnb-calendar').then(({ data }) => {
       if (data?.events) setAirbnb(data.events);
@@ -41,9 +41,9 @@ export default function Planning() {
 
   const airbnbIndex = useMemo(() => {
     const map = new Map<string, AirbnbPeriod>();
-    for (const e of airbnb) for (let d = e.start; d < e.end; d = addDays(d, 1)) if (!nightIndex.has(d)) map.set(d, e);
+    for (const e of airbnb ?? []) for (let d = e.start; d < e.end; d = addDays(d, 1)) map.set(d, e);
     return map;
-  }, [airbnb, nightIndex]);
+  }, [airbnb]);
 
   const weeks = useMemo(() => {
     const first = new Date(month.y, month.m, 1);
@@ -100,7 +100,9 @@ export default function Planning() {
           {WEEKDAYS.map((w) => <div key={w} className="cal-weekday">{w}</div>)}
           {weeks.flat().map((day, i) => {
             const b = nightIndex.get(day);
-            const ab = b ? undefined : airbnbIndex.get(day);
+            const ab = airbnbIndex.get(day);
+            // Nuit occupée dans le planning, à venir, mais restée ouverte sur Airbnb
+            const notBlocked = !!b && !ab && airbnb !== null && day >= t;
             const abLabel = ab && (ab.reserved ? 'Réservé sur Airbnb' : 'Bloqué sur Airbnb');
             const prev = nightIndex.get(addDays(day, -1));
             const isStart = b && (b.start_date === day || i % 7 === 0);
@@ -109,8 +111,10 @@ export default function Planning() {
             const holiday = holidays.get(day);
             // Nom des vacances au premier jour, ou en début de semaine
             const holidayStart = holiday && (holidays.get(addDays(day, -1)) !== holiday || i % 7 === 0);
-            const tip = [b ? `${labelOf(b)} · ${formatDate(b.start_date)} → ${formatDate(b.end_date)}`
-              : ab ? `${abLabel} · ${formatDate(ab.start)} → ${formatDate(ab.end)}` : 'Libre', holiday && `Vacances ${holiday} (zone B)`];
+            const tip = [b ? `${labelOf(b)} · ${formatDate(b.start_date)} → ${formatDate(b.end_date)}` : 'Libre',
+              ab ? `${abLabel} · ${formatDate(ab.start)} → ${formatDate(ab.end)}` : notBlocked && '⚠ Non bloqué sur Airbnb',
+              holiday && `Vacances ${holiday} (zone B)`];
+            const nb = (d: string) => { const o = nightIndex.get(d); return !!o && !airbnbIndex.has(d) && d >= t; };
             return (
               <button
                 key={day}
@@ -123,20 +127,33 @@ export default function Planning() {
                   {holidayStart && <span className="cal-holiday-label">{holiday}</span>}
                 </span>
                 {holiday && <span className="cal-holiday" />}
-                {departure && <span className="cal-departure" style={{ background: colorOf(departure) }} />}
-                {b && (
-                  <span
-                    className={`cal-bar${b.start_date === day ? ' first' : ''}${addDays(day, 1) === b.end_date ? ' last' : ''}`}
-                    style={{ background: colorOf(b) }}
-                  >
-                    {isStart && <span className="cal-label">{labelOf(b)}</span>}
+                <span className="cal-rows">
+                  {/* Ligne 1 : occupations du planning */}
+                  <span className="cal-row">
+                    {departure && <span className="cal-departure" style={{ background: colorOf(departure) }} />}
+                    {b && (
+                      <span
+                        className={`cal-bar${b.start_date === day ? ' first' : ''}${addDays(day, 1) === b.end_date ? ' last' : ''}`}
+                        style={{ background: colorOf(b) }}
+                      >
+                        {isStart && <span className="cal-label">{labelOf(b)}</span>}
+                      </span>
+                    )}
                   </span>
-                )}
-                {ab && (
-                  <span className={`cal-bar airbnb${airbnbIndex.get(addDays(day, -1)) !== ab ? ' first' : ''}${airbnbIndex.get(addDays(day, 1)) !== ab ? ' last' : ''}`}>
-                    {(airbnbIndex.get(addDays(day, -1)) !== ab || i % 7 === 0) && <span className="cal-label">{abLabel}</span>}
+                  {/* Ligne 2 : calendrier Airbnb */}
+                  <span className="cal-row airbnb-row">
+                    {ab && (
+                      <span className={`cal-bar airbnb${airbnbIndex.get(addDays(day, -1)) !== ab ? ' first' : ''}${airbnbIndex.get(addDays(day, 1)) !== ab ? ' last' : ''}`}>
+                        {(airbnbIndex.get(addDays(day, -1)) !== ab || i % 7 === 0) && <span className="cal-label">{abLabel}</span>}
+                      </span>
+                    )}
+                    {notBlocked && (
+                      <span className={`cal-bar not-blocked${!nb(addDays(day, -1)) ? ' first' : ''}${!nb(addDays(day, 1)) ? ' last' : ''}`}>
+                        {(!nb(addDays(day, -1)) || i % 7 === 0) && <span className="cal-label">Non bloqué</span>}
+                      </span>
+                    )}
                   </span>
-                )}
+                </span>
               </button>
             );
           })}
@@ -146,7 +163,8 @@ export default function Planning() {
             <span key={p.id}><i style={{ background: p.color }} />{p.name}</span>
           ))}
           <span><i style={{ background: RENTAL_COLOR }} />Location</span>
-          <span><i className="airbnb" />Bloqué sur Airbnb</span>
+          <span><i className="airbnb" />Bloqué / réservé sur Airbnb (ligne du bas)</span>
+          <span><i className="not-blocked" />Occupé mais non bloqué sur Airbnb</span>
           <span><i className="holiday" />Vacances scolaires (zone B)</span>
           <span className="muted">Le jour de départ reste libre pour une nouvelle arrivée.</span>
         </div>
