@@ -1,4 +1,4 @@
-import type { Party, RentalLine, Settlement } from './types';
+import type { Expense, Party, RentalLine, Settlement } from './types';
 import { round2 } from './format';
 
 /*
@@ -11,6 +11,7 @@ import { round2 } from './format';
  *  - Commission de l'administratrice (colonne « Com TTC ») : la SCI la lui doit.
  *  - Commission payée (colonne « Com Payée ») : réduit ce que la SCI doit à l'administratrice ;
  *    si un actionnaire l'a payée à la place de la SCI, la SCI le lui doit.
+ *  - Frais engagé (page Frais) avancé par une partie autre que la SCI : la SCI le lui doit.
  *  - Règlement de A vers B : réduit la dette de A (ou augmente sa créance) et inversement pour B.
  *
  * Pour l'administratrice on retrouve la colonne « Dette » de l'Excel :
@@ -23,18 +24,19 @@ export interface PartyAccount {
   commissionDue: number;    // commissions dues (administratrice)
   commissionPaid: number;   // commissions reçues (administratrice)
   commissionAdvanced: number; // commissions payées à la place de la SCI
+  expensesAdvanced: number; // frais payés à la place de la SCI
   settlementsOut: number;   // règlements versés
   settlementsIn: number;    // règlements reçus
   balance: number;
 }
 
-export function computeAccounts(parties: Party[], lines: RentalLine[], settlements: Settlement[]): PartyAccount[] {
+export function computeAccounts(parties: Party[], lines: RentalLine[], settlements: Settlement[], expenses: Expense[] = []): PartyAccount[] {
   const sci = parties.find((p) => p.kind === 'sci');
   const admin = parties.find((p) => p.kind === 'administratrice');
   const acc = new Map<string, PartyAccount>(
     parties.map((p) => [
       p.id,
-      { party: p, collected: 0, commissionDue: 0, commissionPaid: 0, commissionAdvanced: 0, settlementsOut: 0, settlementsIn: 0, balance: 0 },
+      { party: p, collected: 0, commissionDue: 0, commissionPaid: 0, commissionAdvanced: 0, expensesAdvanced: 0, settlementsOut: 0, settlementsIn: 0, balance: 0 },
     ]),
   );
 
@@ -53,6 +55,11 @@ export function computeAccounts(parties: Party[], lines: RentalLine[], settlemen
       if (a) a.commissionAdvanced += Number(l.commission_paid);
     }
   }
+  for (const e of expenses) {
+    if (e.paid_by === sci?.id) continue;
+    const a = acc.get(e.paid_by);
+    if (a) a.expensesAdvanced += Number(e.amount_ttc);
+  }
   for (const s of settlements) {
     const from = acc.get(s.from_party);
     const to = acc.get(s.to_party);
@@ -66,7 +73,7 @@ export function computeAccounts(parties: Party[], lines: RentalLine[], settlemen
       continue;
     }
     a.balance = round2(
-      -a.collected + a.commissionDue - a.commissionPaid + a.commissionAdvanced + a.settlementsOut - a.settlementsIn,
+      -a.collected + a.commissionDue - a.commissionPaid + a.commissionAdvanced + a.expensesAdvanced + a.settlementsOut - a.settlementsIn,
     );
   }
   if (sci) {

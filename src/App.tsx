@@ -11,6 +11,7 @@ import Comptes from './pages/Comptes';
 import MonCompte from './pages/MonCompte';
 import Airbnb from './pages/Airbnb';
 import Adresses from './pages/Adresses';
+import Frais from './pages/Frais';
 
 // Chargée à la demande : embarque la bibliothèque Excel pour l'import
 const Admin = lazy(() => import('./pages/Admin'));
@@ -59,6 +60,7 @@ function Shell() {
         <nav>
           <NavLink to="/planning">Planning</NavLink>
           <NavLink to="/locations">Locations</NavLink>
+          <NavLink to="/frais">Frais</NavLink>
           <NavLink to="/airbnb">Airbnb</NavLink>
           <NavLink to="/adresses">Adresses</NavLink>
           {/* Tableau de bord et Comptes réservés aux administrateurs pour l'instant */}
@@ -78,6 +80,7 @@ function Shell() {
           <Route path="/locations" element={<Locations />} />
           <Route path="/airbnb" element={<Airbnb />} />
           <Route path="/adresses" element={<Adresses />} />
+          <Route path="/frais" element={<Frais />} />
           {isAdmin && <Route path="/finances" element={<Finances />} />}
           {isAdmin && <Route path="/comptes" element={<Comptes />} />}
           {isAdmin && <Route path="/admin" element={<Suspense fallback={<p className="muted">Chargement…</p>}><Admin /></Suspense>} />}

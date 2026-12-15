@@ -69,6 +69,19 @@ export interface Settlement {
   label: string | null;
 }
 
+export interface Expense {
+  id: string;
+  date: string;
+  label: string;
+  category: string;
+  amount_ttc: number;
+  vat_rate: number;
+  paid_by: string;              // partie qui a payé (SCI, ou partie qui a avancé le frais)
+  recap_month: string | null;   // récap LAM dans lequel le frais a été déduit
+  invoice_ref: string | null;
+  comment: string | null;
+}
+
 export interface Settings {
   commission_rate: number;
   default_vat_rate: number;

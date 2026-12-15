@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from './lib/supabase';
-import type { Booking, Party, Profile, RentalLine, Settings, Settlement } from './lib/types';
+import type { Booking, Expense, Party, Profile, RentalLine, Settings, Settlement } from './lib/types';
 import { useAuth } from './auth';
 
 interface DataState {
@@ -9,6 +9,7 @@ interface DataState {
   bookings: Booking[];
   lines: RentalLine[];
   settlements: Settlement[];
+  expenses: Expense[];
   settings: Settings;
   loading: boolean;
   error: string | null;
@@ -29,26 +30,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [lines, setLines] = useState<RentalLine[]>([]);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [settings, setSettings] = useState<Settings>({ commission_rate: 20, default_vat_rate: 20 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    const [pa, pr, bo, li, se, st] = await Promise.all([
+    const [pa, pr, bo, li, se, st, ex] = await Promise.all([
       supabase.from('parties').select('*').order('sort'),
       supabase.from('profiles').select('*').order('email'),
       supabase.from('bookings').select('*').order('start_date'),
       supabase.from('rental_lines').select('*').order('ref_date').order('sort'),
       supabase.from('settlements').select('*').order('date'),
       supabase.from('settings').select('*').single(),
+      supabase.from('expenses').select('*').order('date'),
     ]);
-    const err = [pa, pr, bo, li, se, st].find((r) => r.error)?.error;
+    const err = [pa, pr, bo, li, se, st, ex].find((r) => r.error)?.error;
     setError(err ? err.message : null);
     setParties((pa.data ?? []) as Party[]);
     setProfiles((pr.data ?? []) as Profile[]);
     setBookings((bo.data ?? []) as Booking[]);
     setLines((li.data ?? []) as RentalLine[]);
     setSettlements((se.data ?? []) as Settlement[]);
+    setExpenses((ex.data ?? []) as Expense[]);
     if (st.data) setSettings(st.data as Settings);
     setLoading(false);
   }, []);
@@ -74,6 +78,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       bookings,
       lines,
       settlements,
+      expenses,
       settings,
       loading,
       error,
@@ -83,7 +88,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       isAdmin,
       canManageRentals: isAdmin || profile?.role === 'gestionnaire',
     };
-  }, [parties, profiles, bookings, lines, settlements, settings, loading, error, reload, profile]);
+  }, [parties, profiles, bookings, lines, settlements, expenses, settings, loading, error, reload, profile]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

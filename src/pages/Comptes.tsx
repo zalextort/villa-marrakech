@@ -8,9 +8,9 @@ import { errorMessage, supabase } from '../lib/supabase';
 import { KIND_LABELS, type Settlement } from '../lib/types';
 
 export default function Comptes() {
-  const { parties, lines, bookings, settlements, canManageRentals, partyById } = useData();
+  const { parties, lines, bookings, settlements, expenses, canManageRentals, partyById } = useData();
   const [editing, setEditing] = useState<Settlement | 'new' | null>(null);
-  const accounts = computeAccounts(parties, lines, settlements);
+  const accounts = computeAccounts(parties, lines, settlements, expenses);
   const sci = parties.find((p) => p.kind === 'sci');
   const admin = parties.find((p) => p.kind === 'administratrice');
   const adminAcc = accounts.find((a) => a.party.id === admin?.id);
@@ -53,7 +53,7 @@ export default function Comptes() {
         </ul>
         <p className="muted small">
           Les loyers appartiennent à la SCI : une partie qui encaisse un loyer le doit à la SCI ; la SCI doit les
-          commissions à l’administratrice. Les règlements enregistrés ci-dessous viennent en déduction.
+          commissions à l’administratrice, ainsi que les frais qu’une partie a avancés pour elle. Les règlements enregistrés ci-dessous viennent en déduction.
         </p>
       </div>
 
@@ -67,6 +67,7 @@ export default function Comptes() {
               <th className="num">Commissions dues</th>
               <th className="num">Commissions reçues</th>
               <th className="num">Com. avancées</th>
+              <th className="num">Frais avancés</th>
               <th className="num">Règlements versés</th>
               <th className="num">Règlements reçus</th>
               <th className="num">Solde</th>
@@ -80,6 +81,7 @@ export default function Comptes() {
                 <td className="num">{a.party.kind === 'administratrice' ? formatAmount(a.commissionDue) : ''}</td>
                 <td className="num">{a.party.kind === 'administratrice' ? formatAmount(a.commissionPaid) : ''}</td>
                 <td className="num">{a.commissionAdvanced ? formatAmount(a.commissionAdvanced) : ''}</td>
+                <td className="num">{a.expensesAdvanced ? formatAmount(a.expensesAdvanced) : ''}</td>
                 <td className="num">{formatAmount(a.settlementsOut)}</td>
                 <td className="num">{formatAmount(a.settlementsIn)}</td>
                 <td className={`num ${a.balance < 0 ? 'neg' : a.balance > 0 ? 'pos' : ''}`}>{formatAmount(a.balance)}</td>
