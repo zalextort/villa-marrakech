@@ -140,10 +140,8 @@ main { padding: 1.25rem; max-width: 1200px; margin: 0 auto; }
 .cal-bar.not-blocked .cal-label { text-shadow: none; font-weight: 600; }
 .cal-bar.not-blocked.last { border-radius: 0 6px 6px 0; margin-right: 15%; }
 .cal-bar.not-blocked.first.last { border-radius: 6px; }
-.cal-bar.airbnb, .legend i.airbnb { background: repeating-linear-gradient(135deg, #d9d3ca 0 4px, #efebe5 4px 8px); color: #6b6358; }
+.cal-bar.airbnb, .cal-departure.airbnb, .legend i.airbnb { background: repeating-linear-gradient(135deg, #d9d3ca 0 4px, #efebe5 4px 8px); color: #6b6358; }
 .airbnb-row .cal-bar.airbnb .cal-label { text-shadow: none; }
-.cal-bar.airbnb.last { border-radius: 0 6px 6px 0; margin-right: 15%; }
-.cal-bar.airbnb.first.last { border-radius: 6px; }
 .cal-label { padding-left: .4rem; position: relative; z-index: 1; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
 /* Sous le numéro du jour, sur toute la largeur ; la marge du bas laisse la barre de réservation en bas */
 .cal-holiday { display: block; height: 4px; margin: .2rem -.3rem auto; background: var(--holiday); }

@@ -103,6 +103,7 @@ export default function Planning() {
             const ab = airbnbIndex.get(day);
             // Nuit occupée dans le planning, à venir, mais restée ouverte sur Airbnb
             const notBlocked = !!b && !ab && airbnb !== null && day >= t;
+            const abPrev = airbnbIndex.get(addDays(day, -1));
             const abLabel = ab && (ab.reserved ? 'Réservé sur Airbnb' : 'Bloqué sur Airbnb');
             const prev = nightIndex.get(addDays(day, -1));
             const isStart = b && (b.start_date === day || i % 7 === 0);
@@ -142,6 +143,8 @@ export default function Planning() {
                   </span>
                   {/* Ligne 2 : calendrier Airbnb */}
                   <span className="cal-row airbnb-row">
+                    {/* Matinée du jour de départ, comme sur la ligne des occupations */}
+                    {abPrev && abPrev !== ab && <span className="cal-departure airbnb" />}
                     {ab && (
                       <span className={`cal-bar airbnb${airbnbIndex.get(addDays(day, -1)) !== ab ? ' first' : ''}${airbnbIndex.get(addDays(day, 1)) !== ab ? ' last' : ''}`}>
                         {(airbnbIndex.get(addDays(day, -1)) !== ab || i % 7 === 0) && <span className="cal-label">{abLabel}</span>}
